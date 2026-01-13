@@ -1,0 +1,127 @@
+dynamic_sales_dag.py
+from airflow import DAG
+from airflow.operators.python import PythonOperator
+from datetime import datetime
+
+# List of sources (dynamic input)
+sources = ["amazon", "flipkart", "myntra", "meesho"]
+
+def process_source(source_name):
+    print(f"Processing data for source: {source_name}")
+
+with DAG(
+    dag_id="dynamic_sales_pipeline",
+    start_date=datetime(2025, 1, 1),
+    schedule_interval="@daily",
+    catchup=False,
+    tags=["dynamic", "sales"]
+) as dag:
+
+    for source in sources:
+        PythonOperator(
+            task_id=f"process_{source}",
+            python_callable=process_source,
+            op_args=[source]
+        )
+
+🔍 What’s Dynamic?
+
+Tasks created inside the loop
+
+Adding a new source = just update the list
+
+🔹 Example 2: Dynamic DAG with Task Dependencies
+Use case
+
+👉 Extract → Transform → Load for each table
+
+tables = ["customers", "orders", "payments"]
+
+def extract(table):
+    print(f"Extracting {table}")
+
+def transform(table):
+    print(f"Transforming {table}")
+
+def load(table):
+    print(f"Loading {table}")
+
+with DAG(
+    dag_id="dynamic_table_etl",
+    start_date=datetime(2025, 1, 1),
+    schedule_interval="@daily",
+    catchup=False
+) as dag:
+
+    for table in tables:
+        extract_task = PythonOperator(
+            task_id=f"extract_{table}",
+            python_callable=extract,
+            op_args=[table]
+        )
+
+        transform_task = PythonOperator(
+            task_id=f"transform_{table}",
+            python_callable=transform,
+            op_args=[table]
+        )
+
+        load_task = PythonOperator(
+            task_id=f"load_{table}",
+            python_callable=load,
+            op_args=[table]
+        )
+
+        extract_task >> transform_task >> load_task
+
+
+📌 This creates 3 × number_of_tables tasks automatically.
+
+🔹 Example 3: Dynamic DAG from Configuration (Best Practice)
+config.py
+PIPELINE_CONFIG = {
+    "customers": {"source": "mysql", "target": "snowflake"},
+    "orders": {"source": "postgres", "target": "snowflake"},
+    "payments": {"source": "api", "target": "s3"}
+}
+
+DAG Code
+from config import PIPELINE_CONFIG
+
+def run_pipeline(table, config):
+    print(f"Running {table} from {config['source']} to {config['target']}")
+
+with DAG(
+    dag_id="config_driven_pipeline",
+    start_date=datetime(2025, 1, 1),
+    schedule_interval="@daily",
+    catchup=False
+) as dag:
+
+    for table, cfg in PIPELINE_CONFIG.items():
+        PythonOperator(
+            task_id=f"run_{table}",
+            python_callable=run_pipeline,
+            op_args=[table, cfg]
+        )
+
+
+📌 Enterprise-grade approach
+👉 Same DAG, multiple pipelines, config-driven
+
+🔹 Example 4: Dynamic DAG Using TaskFlow API (Airflow 2.x – Modern)
+from airflow.decorators import dag, task
+from datetime import datetime
+
+tables = ["customers", "orders", "payments"]
+
+@dag(
+    dag_id="dynamic_taskflow_dag",
+    start_date=datetime(2025, 1, 1),
+    schedule_interval="@daily",
+    catchup=False
+)
+def dynamic_taskflow():
+
+    @task
+    def
